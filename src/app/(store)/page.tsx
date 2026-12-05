@@ -13,19 +13,61 @@ export const metadata: Metadata = {
   description: SITE.description,
 };
 
-/** Shown when no hero banners are scheduled in the CMS: brand message only, no catalogue data. */
-const BRAND_SLIDE: HeroSlide = {
-  id: "brand",
-  eyebrow: "New festive arrivals",
-  title: (
-    <>
-      Look Good. <em className="font-heading text-gold-light italic">Feel Confident.</em>
-    </>
-  ),
-  subtitle: "Explore premium sarees, kurtis and designer suits at honest, direct-store prices.",
-  ctaLabel: "Shop the collection",
-  href: "/shop",
-};
+/** Shown when no hero banners are scheduled in the CMS: brand messages with built-in artwork, no catalogue data. */
+const BRAND_SLIDES: HeroSlide[] = [
+  {
+    id: "brand-sarees",
+    art: "saree",
+    eyebrow: "New festive arrivals",
+    title: (
+      <>
+        Look Good. <em className="font-heading text-gold-light italic">Feel Confident.</em>
+      </>
+    ),
+    subtitle: "Banarasi, silk and georgette sarees with rich zari borders, at honest, direct-store prices.",
+    ctaLabel: "Shop sarees",
+    href: "/category/sarees",
+  },
+  {
+    id: "brand-kurtis",
+    art: "kurti",
+    eyebrow: "Everyday elegance",
+    title: (
+      <>
+        Kurtis for <em className="font-heading text-gold-light italic">every day</em>
+      </>
+    ),
+    subtitle: "Breathable cottons and printed rayons with hand-finished yokes. Office to evening, comfortably.",
+    ctaLabel: "Explore kurtis",
+    href: "/category/kurtis",
+  },
+  {
+    id: "brand-suits",
+    art: "suit",
+    eyebrow: "Designer suit sets",
+    title: (
+      <>
+        Graceful suits, <em className="font-heading text-gold-light italic">festive ready</em>
+      </>
+    ),
+    subtitle: "Complete suit sets with matching dupattas, made for weddings, pujas and celebrations.",
+    ctaLabel: "Shop suits",
+    href: "/category/suits",
+  },
+  {
+    id: "brand-accessories",
+    art: "accessories",
+    eyebrow: "Finishing touches",
+    title: (
+      <>
+        Complete the <em className="font-heading text-gold-light italic">look</em>
+      </>
+    ),
+    subtitle: "Potli bags, clutches and accessories to pair with your outfit. Cash on Delivery available.",
+    ctaLabel: "Shop accessories",
+    href: "/category/bags-and-accessories",
+  },
+];
 
 export default async function HomePage() {
   const [banners, collections, products] = await Promise.all([getHeroBanners(), getHomeCollections(), getFeaturedProducts(8)]);
@@ -39,7 +81,7 @@ export default async function HomePage() {
         href: banner.href,
         image: { src: banner.imageUrl, mobileSrc: banner.mobileImageUrl, alt: banner.altText },
       }))
-    : [BRAND_SLIDE];
+    : BRAND_SLIDES;
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-5 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6 lg:px-6">

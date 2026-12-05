@@ -4,12 +4,19 @@ import { cn } from "cn";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function CategoryNavLinks({ links }: { links: { href: string; label: string }[] }) {
-  const pathname = usePathname();
+type NavLink = { href: string; label: string };
+
+/** Highlights the link for the current page. */
+export function CategoryNavLinks({ links }: { links: NavLink[] }) {
+  return <CategoryNavList links={links} pathname={usePathname()} />;
+}
+
+/** The bar itself; pathname null renders no highlight (used while the URL is not known yet). */
+export function CategoryNavList({ links, pathname }: { links: NavLink[]; pathname: string | null }) {
   return (
     <ul className="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-2 [scrollbar-width:none] lg:px-4 [&::-webkit-scrollbar]:hidden">
       {links.map((link) => {
-        const active = pathname === link.href || (link.href !== "/shop" && pathname.startsWith(`${link.href}/`));
+        const active = pathname !== null && (pathname === link.href || (link.href !== "/shop" && pathname.startsWith(`${link.href}/`)));
         return (
           <li key={link.href} className="shrink-0">
             <Link

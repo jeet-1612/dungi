@@ -4,7 +4,9 @@ import { cn } from "cn";
 import { ArrowRight, ChevronLeft, ChevronRight, Flower2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+
+import { HERO_THEMES, HeroArt, type HeroArtKind } from "@/modules/storefront/components/hero-art";
 
 export interface HeroSlide {
   id: string;
@@ -15,9 +17,14 @@ export interface HeroSlide {
   href?: string | null;
   /** Banner artwork from the CMS; slides without it use the brand gradient. */
   image?: { src: string; mobileSrc?: string | null; alt: string } | null;
+  /** Built-in illustration (brand slides only, when there is no photo). */
+  art?: HeroArtKind;
 }
 
-const AUTOPLAY_MS = 6000;
+const AUTOPLAY_MS = 5500;
+
+/** Staggered entrance for the text of the active slide. */
+const rise = (step: number): CSSProperties => ({ animationDelay: `${120 + step * 110}ms` });
 
 export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   const [index, setIndex] = useState(0);
@@ -30,9 +37,9 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
   useEffect(() => {
     if (count < 2 || paused) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = window.setInterval(() => setIndex((current) => (current + 1) % count), AUTOPLAY_MS);
-    return () => window.clearInterval(timer);
-  }, [count, paused]);
+    const timer = window.setTimeout(() => setIndex((current) => (current + 1) % count), AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [count, paused, index]);
 
   if (count === 0) return null;
 
@@ -63,21 +70,29 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
             aria-label={`${slideIndex + 1} of ${count}`}
             aria-hidden={slideIndex !== index}
             inert={slideIndex !== index}
-            className="relative min-h-[300px] w-full shrink-0 sm:min-h-[340px] lg:min-h-[400px]"
+            data-active={slideIndex === index}
+            className="hero-slide relative min-h-[340px] w-full shrink-0 sm:min-h-[360px] lg:min-h-[420px]"
           >
             <SlideBackground slide={slide} eager={slideIndex === 0} />
-            <div className="relative z-10 flex h-full min-h-[inherit] max-w-3xl flex-col justify-center gap-4 px-6 py-10 sm:px-12 lg:px-16">
+            <div className="relative z-10 flex h-full min-h-[inherit] max-w-[34rem] flex-col justify-center gap-4 px-6 py-10 pb-14 sm:px-12 md:max-w-[55%] lg:px-16">
               {slide.eyebrow && (
-                <span className="w-fit rounded bg-white/12 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-light ring-1 ring-white/15">
+                <span style={rise(0)} className="hero-rise w-fit rounded-full bg-white/12 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-light ring-1 ring-gold-light/30 backdrop-blur-sm">
                   {slide.eyebrow}
                 </span>
               )}
-              <h2 className="font-heading text-[2rem] leading-[1.1] font-semibold text-white sm:text-5xl lg:text-[3.5rem]">{slide.title}</h2>
-              {slide.subtitle && <p className="max-w-md text-sm leading-relaxed text-white/85 sm:text-base">{slide.subtitle}</p>}
+              <h2 style={rise(1)} className="hero-rise font-heading text-[2rem] leading-[1.1] font-semibold text-white drop-shadow-sm sm:text-5xl lg:text-[3.5rem]">
+                {slide.title}
+              </h2>
+              {slide.subtitle && (
+                <p style={rise(2)} className="hero-rise max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
+                  {slide.subtitle}
+                </p>
+              )}
               {slide.href && slide.ctaLabel && (
                 <Link
                   href={slide.href}
-                  className="mt-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-wine shadow-sm transition-colors hover:bg-cream"
+                  style={rise(3)}
+                  className="hero-rise mt-2 inline-flex h-11 w-fit items-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-wine shadow-sm transition-colors hover:bg-cream"
                 >
                   {slide.ctaLabel}
                   <ArrowRight className="size-4" />
@@ -114,8 +129,19 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
                 onClick={() => go(dotIndex)}
                 aria-label={`Go to slide ${dotIndex + 1}`}
                 aria-current={dotIndex === index}
-                className={cn("h-2 rounded-full transition-all", dotIndex === index ? "w-6 bg-gold-light" : "w-2 bg-white/50 hover:bg-white/80")}
-              />
+                className={cn(
+                  "relative h-2 overflow-hidden rounded-full transition-all duration-300",
+                  dotIndex === index ? "w-10 bg-white/35" : "w-2 bg-white/50 hover:bg-white/80",
+                )}
+              >
+                {dotIndex === index && (
+                  <span
+                    key={index}
+                    className="hero-progress absolute inset-0 origin-left rounded-full bg-gold-light"
+                    style={{ animationDuration: `${AUTOPLAY_MS}ms`, animationPlayState: paused ? "paused" : "running" }}
+                  />
+                )}
+              </button>
             ))}
           </div>
         </>
@@ -125,6 +151,22 @@ export function HeroCarousel({ slides }: { slides: HeroSlide[] }) {
 }
 
 function SlideBackground({ slide, eager }: { slide: HeroSlide; eager: boolean }) {
+  if (slide.art) {
+    return (
+      <div className="absolute inset-0" style={{ background: HERO_THEMES[slide.art].background }}>
+        {/* soft light and a fine diagonal sheen */}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_40%,rgba(255,255,255,0.18),transparent_55%)]" />
+        <div className="absolute inset-0 opacity-[0.07] [background-image:repeating-linear-gradient(45deg,#fff_0_1px,transparent_1px_14px)]" />
+        <div className="hero-art absolute inset-y-0 -right-16 w-[78%] opacity-30 sm:right-0 sm:w-[60%] sm:opacity-50 md:right-[2%] md:w-[44%] md:opacity-100">
+          <div className="flex h-full items-center justify-center py-4">
+            <div className="aspect-square h-[92%] max-h-[400px]">
+              <HeroArt kind={slide.art} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (slide.image) {
     return (
       <>
