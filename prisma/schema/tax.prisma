@@ -1,0 +1,44 @@
+// =============================================================================
+// GST tax configuration
+//
+// A tax class (e.g. "GST 18%") is assigned to products. Its rate is the total
+// GST rate; the order service splits it into CGST + SGST (intra-state supply)
+// or IGST (inter-state supply) by comparing the shipping state's GST code with
+// the dispatching warehouse's state. Prices are GST inclusive.
+// =============================================================================
+
+model TaxClass {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.VarChar(255)
+  isDefault   Boolean  @default(false) @map("is_default")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  rates    TaxRate[]
+  products Product[]
+
+  @@map("tax_classes")
+}
+
+model TaxRate {
+  id            String    @id @default(uuid(7)) @db.Char(36)
+  taxClassId    String    @map("tax_class_id") @db.Char(36)
+  countryCode   String    @default("IN") @map("country_code") @db.Char(2)
+  /// Total GST percentage, e.g. 18.0000.
+  rate          Decimal   @db.Decimal(6, 4)
+  /// Compensation cess percentage, if applicable.
+  cessRate      Decimal   @default(0) @map("cess_rate") @db.Decimal(6, 4)
+  effectiveFrom DateTime  @map("effective_from") @db.DateTime(3)
+  effectiveTo   DateTime? @map("effective_to") @db.DateTime(3)
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  taxClass TaxClass @relation(fields: [taxClassId], references: [id], onDelete: Cascade)
+  country  Country  @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+
+  @@unique([taxClassId, countryCode, effectiveFrom])
+  @@index([countryCode])
+  @@map("tax_rates")
+}

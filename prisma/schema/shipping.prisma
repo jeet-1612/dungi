@@ -1,0 +1,158 @@
+// =============================================================================
+// Shipping
+//
+// A shipping method (e.g. Standard, Express) is priced per zone through
+// shipping_rates; zones group states. Shipments support split fulfilment
+// through shipment_items.
+// =============================================================================
+
+enum ShippingRateType {
+  FLAT
+  WEIGHT_BASED
+  ORDER_VALUE_BASED
+}
+
+enum ShipmentStatus {
+  PENDING
+  PACKED
+  SHIPPED
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  DELIVERY_FAILED
+  RETURNED_TO_ORIGIN
+  CANCELLED
+}
+
+model ShippingMethod {
+  id              String           @id @default(uuid(7)) @db.Char(36)
+  code            String           @unique @db.VarChar(50)
+  name            String           @db.VarChar(150)
+  description     String?          @db.VarChar(500)
+  rateType        ShippingRateType @default(FLAT) @map("rate_type")
+  isCodAvailable  Boolean          @default(true) @map("is_cod_available")
+  minDeliveryDays Int?             @map("min_delivery_days") @db.UnsignedSmallInt
+  maxDeliveryDays Int?             @map("max_delivery_days") @db.UnsignedSmallInt
+  sortOrder       Int              @default(0) @map("sort_order")
+  isActive        Boolean          @default(true) @map("is_active")
+  createdAt       DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt       DateTime?        @map("deleted_at") @db.DateTime(3)
+
+  rates  ShippingRate[]
+  orders Order[]
+
+  @@index([isActive, sortOrder])
+  @@map("shipping_methods")
+}
+
+model ShippingZone {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  name        String   @unique @db.VarChar(150)
+  countryCode String   @default("IN") @map("country_code") @db.Char(2)
+  /// Fallback zone for states not assigned to any other zone.
+  isDefault   Boolean  @default(false) @map("is_default")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  country Country             @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  states  ShippingZoneState[]
+  rates   ShippingRate[]
+
+  @@index([countryCode])
+  @@map("shipping_zones")
+}
+
+model ShippingZoneState {
+  zoneId  String @map("zone_id") @db.Char(36)
+  stateId Int    @map("state_id") @db.UnsignedInt
+
+  zone  ShippingZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  state State        @relation(fields: [stateId], references: [id], onDelete: Cascade)
+
+  @@id([zoneId, stateId])
+  /// A state belongs to at most one zone.
+  @@unique([stateId])
+  @@map("shipping_zone_states")
+}
+
+/// Price of a method in a zone. Optional bounds select the matching tier by
+/// cart weight or value; free_above_amount gives free shipping over a threshold.
+model ShippingRate {
+  id               String   @id @default(uuid(7)) @db.Char(36)
+  shippingMethodId String   @map("shipping_method_id") @db.Char(36)
+  shippingZoneId   String   @map("shipping_zone_id") @db.Char(36)
+  minWeightGrams   Int?     @map("min_weight_grams") @db.UnsignedInt
+  maxWeightGrams   Int?     @map("max_weight_grams") @db.UnsignedInt
+  minOrderAmount   Decimal? @map("min_order_amount") @db.Decimal(12, 2)
+  maxOrderAmount   Decimal? @map("max_order_amount") @db.Decimal(12, 2)
+  price            Decimal  @db.Decimal(12, 2)
+  freeAboveAmount  Decimal? @map("free_above_amount") @db.Decimal(12, 2)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  shippingMethod ShippingMethod @relation(fields: [shippingMethodId], references: [id], onDelete: Cascade)
+  shippingZone   ShippingZone   @relation(fields: [shippingZoneId], references: [id], onDelete: Cascade)
+
+  @@index([shippingMethodId, shippingZoneId])
+  @@index([shippingZoneId])
+  @@map("shipping_rates")
+}
+
+model Shipment {
+  id             String         @id @default(uuid(7)) @db.Char(36)
+  shipmentNumber String         @unique @map("shipment_number") @db.VarChar(30)
+  orderId        String         @map("order_id") @db.Char(36)
+  warehouseId    String?        @map("warehouse_id") @db.Char(36)
+  carrier        String?        @db.VarChar(100)
+  trackingNumber String?        @map("tracking_number") @db.VarChar(100)
+  trackingUrl    String?        @map("tracking_url") @db.VarChar(500)
+  status         ShipmentStatus @default(PENDING)
+  weightGrams    Int?           @map("weight_grams") @db.UnsignedInt
+  shippedAt      DateTime?      @map("shipped_at") @db.DateTime(3)
+  deliveredAt    DateTime?      @map("delivered_at") @db.DateTime(3)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order     Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  warehouse Warehouse?         @relation(fields: [warehouseId], references: [id], onDelete: SetNull)
+  items     ShipmentItem[]
+  tracking  ShipmentTracking[]
+
+  @@index([orderId])
+  @@index([warehouseId])
+  @@index([status, createdAt])
+  @@index([trackingNumber])
+  @@map("shipments")
+}
+
+model ShipmentItem {
+  id          String @id @default(uuid(7)) @db.Char(36)
+  shipmentId  String @map("shipment_id") @db.Char(36)
+  orderItemId String @map("order_item_id") @db.Char(36)
+  quantity    Int    @db.UnsignedInt
+
+  shipment  Shipment  @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  @@unique([shipmentId, orderItemId])
+  @@index([orderItemId])
+  @@map("shipment_items")
+}
+
+model ShipmentTracking {
+  id          String         @id @default(uuid(7)) @db.Char(36)
+  shipmentId  String         @map("shipment_id") @db.Char(36)
+  status      ShipmentStatus
+  location    String?        @db.VarChar(255)
+  description String?        @db.VarChar(500)
+  occurredAt  DateTime       @map("occurred_at") @db.DateTime(3)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([shipmentId, occurredAt])
+  @@map("shipment_tracking")
+}

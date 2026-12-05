@@ -1,0 +1,38 @@
+// =============================================================================
+// Prisma schema entry point.
+//
+// The data model is split by business module in this folder:
+//   auth.prisma        users, profiles, sessions, tokens, 2FA, addresses, geo
+//   rbac.prisma        roles, permissions, assignments
+//   catalog.prisma     categories, brands, products, variants, attributes, images, tags
+//   tax.prisma         GST tax classes and rates
+//   inventory.prisma   warehouses, stock levels, movements, reservations
+//   shopping.prisma    carts, wishlists
+//   orders.prisma      orders, items, addresses, history, notes, invoices, sequences
+//   payments.prisma    payments, transactions, refunds, webhook events
+//   returns.prisma     return requests (RMA)
+//   shipping.prisma    methods, zones, rates, shipments, tracking
+//   marketing.prisma   coupons, discounts, banners, newsletter
+//   engagement.prisma  reviews, questions, notifications, contact messages
+//   cms.prisma         pages, menus, settings, email templates, email outbox
+//   audit.prisma       audit logs (also covers admin activity)
+//
+// Conventions
+//   * Tables and columns are snake_case (@@map / @map); models are PascalCase.
+//   * Primary keys: UUIDv7 in CHAR(36) (time-ordered => InnoDB friendly).
+//     Small reference tables (countries, states) use natural/int keys.
+//   * Money: DECIMAL(12,2). Rates: DECIMAL(6,4) (percent, e.g. 18.0000).
+//   * Timestamps: DATETIME(3), stored in UTC.
+//   * deleted_at marks soft-deleted business entities. Financial and ledger
+//     records (orders, payments, refunds, stock movements, audit logs) are
+//     never deleted.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}

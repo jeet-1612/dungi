@@ -1,0 +1,274 @@
+// =============================================================================
+// Orders
+//
+// Orders are immutable financial records: they are never deleted, and they
+// snapshot everything that may change later (product names, prices, tax,
+// addresses, coupon and shipping method). All amounts are computed on the
+// server. Prices are GST inclusive; tax columns record the included GST.
+// =============================================================================
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  CONFIRMED
+  PROCESSING
+  PARTIALLY_SHIPPED
+  SHIPPED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  PAYMENT_FAILED
+}
+
+enum OrderPaymentStatus {
+  PENDING
+  AUTHORIZED
+  PAID
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FAILED
+  VOIDED
+}
+
+enum FulfillmentStatus {
+  UNFULFILLED
+  PARTIALLY_FULFILLED
+  FULFILLED
+  PARTIALLY_RETURNED
+  RETURNED
+}
+
+enum SupplyType {
+  INTRA_STATE
+  INTER_STATE
+}
+
+enum AddressType {
+  SHIPPING
+  BILLING
+}
+
+enum InvoiceType {
+  INVOICE
+  CREDIT_NOTE
+}
+
+model Order {
+  id                   String             @id @default(uuid(7)) @db.Char(36)
+  orderNumber          String             @unique @map("order_number") @db.VarChar(30)
+  /// Null for guest checkout.
+  userId               String?            @map("user_id") @db.Char(36)
+  customerEmail        String             @map("customer_email") @db.VarChar(255)
+  customerName         String             @map("customer_name") @db.VarChar(150)
+  customerPhone        String             @map("customer_phone") @db.VarChar(20)
+  /// Hash of the secret in a guest's order-tracking link.
+  guestAccessTokenHash String?            @unique @map("guest_access_token_hash") @db.Char(64)
+  status               OrderStatus        @default(PENDING_PAYMENT)
+  paymentStatus        OrderPaymentStatus @default(PENDING) @map("payment_status")
+  fulfillmentStatus    FulfillmentStatus  @default(UNFULFILLED) @map("fulfillment_status")
+  paymentProvider      PaymentProvider    @map("payment_provider")
+  currency             String             @default("INR") @db.Char(3)
+  isTaxInclusive       Boolean            @default(true) @map("is_tax_inclusive")
+  supplyType           SupplyType         @map("supply_type")
+
+  subtotal           Decimal @db.Decimal(12, 2)
+  discountTotal      Decimal @default(0) @map("discount_total") @db.Decimal(12, 2)
+  shippingTotal      Decimal @default(0) @map("shipping_total") @db.Decimal(12, 2)
+  /// Cash-on-delivery or other payment surcharge.
+  paymentFee         Decimal @default(0) @map("payment_fee") @db.Decimal(12, 2)
+  taxableTotal       Decimal @default(0) @map("taxable_total") @db.Decimal(12, 2)
+  cgstTotal          Decimal @default(0) @map("cgst_total") @db.Decimal(12, 2)
+  sgstTotal          Decimal @default(0) @map("sgst_total") @db.Decimal(12, 2)
+  igstTotal          Decimal @default(0) @map("igst_total") @db.Decimal(12, 2)
+  cessTotal          Decimal @default(0) @map("cess_total") @db.Decimal(12, 2)
+  taxTotal           Decimal @default(0) @map("tax_total") @db.Decimal(12, 2)
+  roundingAdjustment Decimal @default(0) @map("rounding_adjustment") @db.Decimal(12, 2)
+  grandTotal         Decimal @map("grand_total") @db.Decimal(12, 2)
+  refundedTotal      Decimal @default(0) @map("refunded_total") @db.Decimal(12, 2)
+
+  couponId           String?   @map("coupon_id") @db.Char(36)
+  couponCode         String?   @map("coupon_code") @db.VarChar(50)
+  shippingMethodId   String?   @map("shipping_method_id") @db.Char(36)
+  shippingMethodName String?   @map("shipping_method_name") @db.VarChar(150)
+  customerNote       String?   @map("customer_note") @db.VarChar(1000)
+  cancelReason       String?   @map("cancel_reason") @db.VarChar(500)
+  /// Client-generated key that makes "place order" safe to retry.
+  idempotencyKey     String    @unique @map("idempotency_key") @db.VarChar(64)
+  ipAddress          String?   @map("ip_address") @db.VarChar(45)
+  userAgent          String?   @map("user_agent") @db.VarChar(500)
+  placedAt           DateTime  @default(now()) @map("placed_at") @db.DateTime(3)
+  paidAt             DateTime? @map("paid_at") @db.DateTime(3)
+  confirmedAt        DateTime? @map("confirmed_at") @db.DateTime(3)
+  shippedAt          DateTime? @map("shipped_at") @db.DateTime(3)
+  deliveredAt        DateTime? @map("delivered_at") @db.DateTime(3)
+  cancelledAt        DateTime? @map("cancelled_at") @db.DateTime(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user              User?                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  coupon            Coupon?              @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  shippingMethod    ShippingMethod?      @relation(fields: [shippingMethodId], references: [id], onDelete: Restrict)
+  addresses         OrderAddress[]
+  items             OrderItem[]
+  statusHistory     OrderStatusHistory[]
+  notes             OrderNote[]
+  invoices          Invoice[]
+  payments          Payment[]
+  refunds           Refund[]
+  returnRequests    ReturnRequest[]
+  shipments         Shipment[]
+  stockReservations StockReservation[]
+  couponUsage       CouponUsage?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([paymentStatus, createdAt])
+  @@index([fulfillmentStatus])
+  @@index([customerEmail])
+  @@index([couponId])
+  @@index([shippingMethodId])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+/// Address snapshot taken when the order was placed.
+model OrderAddress {
+  id           String      @id @default(uuid(7)) @db.Char(36)
+  orderId      String      @map("order_id") @db.Char(36)
+  type         AddressType
+  fullName     String      @map("full_name") @db.VarChar(150)
+  phone        String      @db.VarChar(20)
+  line1        String      @db.VarChar(255)
+  line2        String?     @db.VarChar(255)
+  landmark     String?     @db.VarChar(255)
+  city         String      @db.VarChar(100)
+  stateName    String      @map("state_name") @db.VarChar(100)
+  stateCode    String      @map("state_code") @db.VarChar(10)
+  gstStateCode String?     @map("gst_state_code") @db.Char(2)
+  countryCode  String      @map("country_code") @db.Char(2)
+  postalCode   String      @map("postal_code") @db.VarChar(10)
+  gstin        String?     @db.VarChar(15)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, type])
+  @@map("order_addresses")
+}
+
+model OrderItem {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  orderId        String   @map("order_id") @db.Char(36)
+  productId      String?  @map("product_id") @db.Char(36)
+  variantId      String?  @map("variant_id") @db.Char(36)
+  productName    String   @map("product_name") @db.VarChar(255)
+  variantName    String?  @map("variant_name") @db.VarChar(255)
+  sku            String   @db.VarChar(64)
+  hsnCode        String?  @map("hsn_code") @db.VarChar(8)
+  imageUrl       String?  @map("image_url") @db.VarChar(500)
+  quantity       Int      @db.UnsignedInt
+  /// Unit selling price, GST inclusive, at time of order.
+  unitPrice      Decimal  @map("unit_price") @db.Decimal(12, 2)
+  /// Discount allocated to this line (coupon + automatic discounts).
+  discountAmount Decimal  @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  taxRate        Decimal  @map("tax_rate") @db.Decimal(6, 4)
+  taxableAmount  Decimal  @map("taxable_amount") @db.Decimal(12, 2)
+  cgstAmount     Decimal  @default(0) @map("cgst_amount") @db.Decimal(12, 2)
+  sgstAmount     Decimal  @default(0) @map("sgst_amount") @db.Decimal(12, 2)
+  igstAmount     Decimal  @default(0) @map("igst_amount") @db.Decimal(12, 2)
+  cessAmount     Decimal  @default(0) @map("cess_amount") @db.Decimal(12, 2)
+  taxAmount      Decimal  @map("tax_amount") @db.Decimal(12, 2)
+  /// (unit_price x quantity) - discount_amount
+  lineTotal      Decimal  @map("line_total") @db.Decimal(12, 2)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  order         Order              @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product       Product?           @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variant       ProductVariant?    @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  reservations  StockReservation[]
+  shipmentItems ShipmentItem[]
+  refundItems   RefundItem[]
+  returnItems   ReturnItem[]
+  reviews       ProductReview[]
+
+  @@index([orderId])
+  @@index([productId])
+  @@index([variantId])
+  @@map("order_items")
+}
+
+model OrderStatusHistory {
+  id               String       @id @default(uuid(7)) @db.Char(36)
+  orderId          String       @map("order_id") @db.Char(36)
+  fromStatus       OrderStatus? @map("from_status")
+  toStatus         OrderStatus  @map("to_status")
+  comment          String?      @db.VarChar(1000)
+  changedById      String?      @map("changed_by_id") @db.Char(36)
+  customerNotified Boolean      @default(false) @map("customer_notified")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy User? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([changedById])
+  @@map("order_status_history")
+}
+
+model OrderNote {
+  id                String   @id @default(uuid(7)) @db.Char(36)
+  orderId           String   @map("order_id") @db.Char(36)
+  authorId          String?  @map("author_id") @db.Char(36)
+  body              String   @db.Text
+  isCustomerVisible Boolean  @default(false) @map("is_customer_visible")
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([authorId])
+  @@map("order_notes")
+}
+
+/// GST tax invoice, or credit note issued against a refund.
+model Invoice {
+  id              String      @id @default(uuid(7)) @db.Char(36)
+  orderId         String      @map("order_id") @db.Char(36)
+  refundId        String?     @unique @map("refund_id") @db.Char(36)
+  type            InvoiceType @default(INVOICE)
+  invoiceNumber   String      @unique @map("invoice_number") @db.VarChar(30)
+  issuedAt        DateTime    @default(now()) @map("issued_at") @db.DateTime(3)
+  sellerGstin     String?     @map("seller_gstin") @db.VarChar(15)
+  sellerStateCode String      @map("seller_state_code") @db.Char(2)
+  buyerGstin      String?     @map("buyer_gstin") @db.VarChar(15)
+  /// GST state code of the place of supply.
+  placeOfSupply   String      @map("place_of_supply") @db.Char(2)
+  supplyType      SupplyType  @map("supply_type")
+  taxableTotal    Decimal     @map("taxable_total") @db.Decimal(12, 2)
+  cgstTotal       Decimal     @default(0) @map("cgst_total") @db.Decimal(12, 2)
+  sgstTotal       Decimal     @default(0) @map("sgst_total") @db.Decimal(12, 2)
+  igstTotal       Decimal     @default(0) @map("igst_total") @db.Decimal(12, 2)
+  cessTotal       Decimal     @default(0) @map("cess_total") @db.Decimal(12, 2)
+  grandTotal      Decimal     @map("grand_total") @db.Decimal(12, 2)
+  pdfUrl          String?     @map("pdf_url") @db.VarChar(500)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+
+  order  Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refund Refund? @relation(fields: [refundId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([issuedAt])
+  @@map("invoices")
+}
+
+/// Gap-free counters for human-readable numbers (orders, invoices, returns,
+/// refunds), e.g. key "invoice:2026-27". Incremented inside the same
+/// transaction that uses the number.
+model NumberSequence {
+  key       String   @id @db.VarChar(50)
+  value     Int      @default(0) @db.UnsignedInt
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("number_sequences")
+}

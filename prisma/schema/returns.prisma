@@ -1,0 +1,119 @@
+// =============================================================================
+// Product returns (RMA)
+//
+// Flow: REQUESTED -> APPROVED / REJECTED -> PICKUP_SCHEDULED -> IN_TRANSIT
+//       -> RECEIVED -> REFUNDED -> CLOSED   (or CANCELLED by the customer)
+// Refunds for a return are recorded in `refunds` with return_request_id set.
+// =============================================================================
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PICKUP_SCHEDULED
+  IN_TRANSIT
+  RECEIVED
+  REFUNDED
+  CLOSED
+  CANCELLED
+}
+
+enum ReturnReason {
+  DAMAGED
+  DEFECTIVE
+  WRONG_ITEM
+  NOT_AS_DESCRIBED
+  SIZE_OR_FIT
+  NO_LONGER_NEEDED
+  OTHER
+}
+
+enum ReturnItemCondition {
+  UNOPENED
+  OPENED
+  DAMAGED
+  UNUSABLE
+}
+
+model ReturnRequest {
+  id              String       @id @default(uuid(7)) @db.Char(36)
+  returnNumber    String       @unique @map("return_number") @db.VarChar(30)
+  orderId         String       @map("order_id") @db.Char(36)
+  /// Null when requested by a guest via their order-tracking link.
+  userId          String?      @map("user_id") @db.Char(36)
+  status          ReturnStatus @default(REQUESTED)
+  reason          ReturnReason
+  customerComment String?      @map("customer_comment") @db.Text
+  adminComment    String?      @map("admin_comment") @db.Text
+  pickupCarrier   String?      @map("pickup_carrier") @db.VarChar(100)
+  pickupTracking  String?      @map("pickup_tracking") @db.VarChar(100)
+  reviewedById    String?      @map("reviewed_by_id") @db.Char(36)
+  reviewedAt      DateTime?    @map("reviewed_at") @db.DateTime(3)
+  receivedAt      DateTime?    @map("received_at") @db.DateTime(3)
+  closedAt        DateTime?    @map("closed_at") @db.DateTime(3)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order         Order                 @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  user          User?                 @relation("ReturnCustomer", fields: [userId], references: [id], onDelete: SetNull)
+  reviewedBy    User?                 @relation("ReturnReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  items         ReturnItem[]
+  images        ReturnImage[]
+  statusHistory ReturnStatusHistory[]
+  refunds       Refund[]
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([reviewedById])
+  @@map("return_requests")
+}
+
+model ReturnItem {
+  id               String               @id @default(uuid(7)) @db.Char(36)
+  returnRequestId  String               @map("return_request_id") @db.Char(36)
+  orderItemId      String               @map("order_item_id") @db.Char(36)
+  quantity         Int                  @db.UnsignedInt
+  receivedQuantity Int                  @default(0) @map("received_quantity") @db.UnsignedInt
+  restockQuantity  Int                  @default(0) @map("restock_quantity") @db.UnsignedInt
+  condition        ReturnItemCondition?
+  note             String?              @db.VarChar(500)
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItem     OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+
+  @@unique([returnRequestId, orderItemId])
+  @@index([orderItemId])
+  @@map("return_items")
+}
+
+/// Photos uploaded by the customer (e.g. damage evidence).
+model ReturnImage {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  returnRequestId String   @map("return_request_id") @db.Char(36)
+  url             String   @db.VarChar(500)
+  publicId        String   @map("public_id") @db.VarChar(255)
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+
+  @@index([returnRequestId])
+  @@map("return_images")
+}
+
+model ReturnStatusHistory {
+  id              String        @id @default(uuid(7)) @db.Char(36)
+  returnRequestId String        @map("return_request_id") @db.Char(36)
+  fromStatus      ReturnStatus? @map("from_status")
+  toStatus        ReturnStatus  @map("to_status")
+  comment         String?       @db.VarChar(1000)
+  changedById     String?       @map("changed_by_id") @db.Char(36)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  returnRequest ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  changedBy     User?         @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([returnRequestId, createdAt])
+  @@index([changedById])
+  @@map("return_status_history")
+}

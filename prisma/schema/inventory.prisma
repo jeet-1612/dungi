@@ -1,0 +1,137 @@
+// =============================================================================
+// Inventory
+//
+// inventories holds the current level per variant per warehouse:
+//   available = on_hand - reserved
+// stock_movements is the immutable ledger explaining every change.
+// stock_reservations holds stock for orders awaiting payment and is released
+// automatically by the worker when it expires.
+// =============================================================================
+
+enum StockMovementType {
+  RECEIVE
+  ADJUSTMENT
+  RESERVE
+  RELEASE
+  SALE
+  RETURN
+  TRANSFER_IN
+  TRANSFER_OUT
+}
+
+enum StockReferenceType {
+  ORDER
+  REFUND
+  RETURN
+  ADJUSTMENT
+  TRANSFER
+  PURCHASE
+}
+
+enum StockReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+model Warehouse {
+  id          String    @id @default(uuid(7)) @db.Char(36)
+  code        String    @unique @db.VarChar(30)
+  name        String    @db.VarChar(150)
+  contactName String?   @map("contact_name") @db.VarChar(150)
+  phone       String?   @db.VarChar(20)
+  email       String?   @db.VarChar(255)
+  line1       String    @db.VarChar(255)
+  line2       String?   @db.VarChar(255)
+  city        String    @db.VarChar(100)
+  stateId     Int       @map("state_id") @db.UnsignedInt
+  countryCode String    @default("IN") @map("country_code") @db.Char(2)
+  postalCode  String    @map("postal_code") @db.VarChar(10)
+  /// GSTIN registered for this warehouse's state (origin of supply).
+  gstin       String?   @db.VarChar(15)
+  /// Lower number = preferred for fulfilment.
+  priority    Int       @default(0)
+  isDefault   Boolean   @default(false) @map("is_default")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt   DateTime? @map("deleted_at") @db.DateTime(3)
+
+  state       State       @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  country     Country     @relation(fields: [countryCode], references: [code], onDelete: Restrict)
+  inventories Inventory[]
+  shipments   Shipment[]
+
+  @@index([isActive, priority])
+  @@index([stateId])
+  @@index([countryCode])
+  @@map("warehouses")
+}
+
+model Inventory {
+  id                String   @id @default(uuid(7)) @db.Char(36)
+  variantId         String   @map("variant_id") @db.Char(36)
+  warehouseId       String   @map("warehouse_id") @db.Char(36)
+  onHand            Int      @default(0) @map("on_hand") @db.UnsignedInt
+  reserved          Int      @default(0) @db.UnsignedInt
+  lowStockThreshold Int      @default(5) @map("low_stock_threshold") @db.UnsignedInt
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  variant      ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  warehouse    Warehouse          @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  movements    StockMovement[]
+  reservations StockReservation[]
+
+  @@unique([variantId, warehouseId])
+  @@index([warehouseId])
+  @@map("inventories")
+}
+
+/// Append-only stock ledger.
+model StockMovement {
+  id            String              @id @default(uuid(7)) @db.Char(36)
+  inventoryId   String              @map("inventory_id") @db.Char(36)
+  type          StockMovementType
+  /// Signed change applied to on_hand (RESERVE/RELEASE change reserved instead).
+  quantity      Int
+  onHandAfter   Int                 @map("on_hand_after") @db.UnsignedInt
+  reservedAfter Int                 @map("reserved_after") @db.UnsignedInt
+  referenceType StockReferenceType? @map("reference_type")
+  referenceId   String?             @map("reference_id") @db.Char(36)
+  note          String?             @db.VarChar(500)
+  createdById   String?             @map("created_by_id") @db.Char(36)
+  createdAt     DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  createdBy User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([inventoryId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([createdById])
+  @@index([createdAt])
+  @@map("stock_movements")
+}
+
+model StockReservation {
+  id          String                 @id @default(uuid(7)) @db.Char(36)
+  orderId     String                 @map("order_id") @db.Char(36)
+  orderItemId String                 @map("order_item_id") @db.Char(36)
+  inventoryId String                 @map("inventory_id") @db.Char(36)
+  quantity    Int                    @db.UnsignedInt
+  status      StockReservationStatus @default(ACTIVE)
+  expiresAt   DateTime?              @map("expires_at") @db.DateTime(3)
+  createdAt   DateTime               @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime               @updatedAt @map("updated_at") @db.DateTime(3)
+
+  order     Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  inventory Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([orderId])
+  @@index([orderItemId])
+  @@index([inventoryId])
+  @@map("stock_reservations")
+}

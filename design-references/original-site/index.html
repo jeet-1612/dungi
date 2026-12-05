@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#650d32">
+<title>SHREE COLLECTION | Online Fashion & Ethnic Store</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- Top Announcement Strip -->
+<div class="announcement">
+  ✦ DIRECT WHATSAPP ORDERING &nbsp;·&nbsp; BEST PRICES GUARANTEED &nbsp;·&nbsp; FAST DISPATCH ✦
+</div>
+
+<!-- Flipkart / Amazon Style Sticky Header -->
+<header class="ecom-header">
+  <div class="header-main">
+    <a class="logo-link" href="#">
+      <img src="assets/shree-collection-royal-logo.png" alt="SHREE COLLECTION Logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+      <div class="logo-fallback" style="display:none">
+        <strong>SHREE</strong><span>COLLECTION</span>
+      </div>
+    </a>
+
+    <!-- Central Wide Search Bar -->
+    <div class="header-search">
+      <input id="searchInput" type="search" placeholder="Search for Sarees, Kurtis, Suits, Product Codes...">
+      <button type="button" id="searchBtn" aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+    </div>
+
+    <!-- Right Action Icons (Wishlist, Bag, WhatsApp) -->
+    <div class="header-actions">
+      <button class="action-btn" id="openWishlistBtn" title="Saved Wishlist">
+        <span class="action-icon">♡</span>
+        <span class="action-label">Wishlist</span>
+        <span class="badge-count" id="wishCount">0</span>
+      </button>
+
+      <button class="action-btn" id="openBagBtn" title="Enquiry Bag">
+        <span class="action-icon">🛍</span>
+        <span class="action-label">Bag</span>
+        <span class="badge-count" id="bagCount">0</span>
+      </button>
+
+      <a class="nav-whatsapp" id="navWhatsApp" target="_blank" rel="noopener">
+        <span>WhatsApp</span> ↗
+      </a>
+    </div>
+  </div>
+
+  <!-- Horizontal Category Strip Bar -->
+  <nav class="cat-navbar" id="topCategoryBar"></nav>
+</header>
+
+<!-- Amazon / Flipkart Style Promo Banner Carousel -->
+<section class="promo-carousel" aria-label="Featured Offers">
+  <div class="carousel-track" id="carouselTrack">
+    <div class="slide slide-1 active">
+      <div class="slide-content">
+        <span class="slide-tag">NEW FESTIVE ARRIVALS</span>
+        <h1>Look Good. <em>Feel Confident.</em></h1>
+        <p>Explore premium Sarees, Kurtis &amp; Designer Suits at wholesale-friendly prices.</p>
+        <a href="#shop" class="slide-cta">Shop Collection →</a>
+      </div>
+      <div class="slide-art">✿</div>
+    </div>
+
+    <div class="slide slide-2">
+      <div class="slide-content">
+        <span class="slide-tag">EASY WHATSAPP SHOPPING</span>
+        <h1>Select Multiple Styles &amp; <em>Enquire Together</em></h1>
+        <p>Add your favourite outfits to the Bag and send one single order list directly on WhatsApp.</p>
+        <a href="#shop" class="slide-cta">Browse Catalog →</a>
+      </div>
+      <div class="slide-art">♕</div>
+    </div>
+
+    <div class="slide slide-3">
+      <div class="slide-content">
+        <span class="slide-tag">THE SHREE PROMISE</span>
+        <h1>Handpicked Fabrics. <em>Everyday Comfort.</em></h1>
+        <p>Verified quality checks before every dispatch. Chat with us for live video calls &amp; size help.</p>
+        <a id="bannerWhatsApp" target="_blank" rel="noopener" class="slide-cta">Chat on WhatsApp ↗</a>
+      </div>
+      <div class="slide-art">✦</div>
+    </div>
+  </div>
+  <button class="carousel-arrow prev" id="prevSlide" aria-label="Previous">‹</button>
+  <button class="carousel-arrow next" id="nextSlide" aria-label="Next">›</button>
+  <div class="carousel-dots" id="carouselDots"></div>
+</section>
+
+<!-- Quick Service Trust Bar -->
+<div class="trust-strip">
+  <div class="trust-item"><span>✓</span> 100% Quality Checked</div>
+  <div class="trust-item"><span>💬</span> Instant WhatsApp Support</div>
+  <div class="trust-item"><span>🏷️</span> Best Direct Store Prices</div>
+  <div class="trust-item"><span>📦</span> Safe &amp; Fast Packaging</div>
+</div>
+
+<main>
+  <!-- Visual Category Circles / Tiles -->
+  <section class="category-strip" id="categoryTiles">
+    <div class="section-header-row">
+      <div>
+        <span class="eyebrow">SHOP BY CATEGORY</span>
+        <h2>Top Collections</h2>
+      </div>
+    </div>
+    <div class="category-tile-list" id="categoryTilesList"></div>
+  </section>
+
+  <!-- Main E-Commerce Product Grid Section -->
+  <section class="shop-section" id="shop">
+    <div class="shop-toolbar">
+      <div class="toolbar-left">
+        <h2>All Products</h2>
+        <span class="product-count" id="productCount">0 items</span>
+      </div>
+
+      <div class="toolbar-right">
+        <label class="stock-toggle">
+          <input type="checkbox" id="inStockOnly"> In Stock Only
+        </label>
+        <select id="sortSelect" aria-label="Sort products">
+          <option value="featured">Sort: Featured</option>
+          <option value="price-low">Price: Low to High</option>
+          <option value="price-high">Price: High to Low</option>
+          <option value="discount">Highest Discount</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="filters" id="categoryFilters"></div>
+
+    <!-- Product Cards Grid -->
+    <div class="product-grid" id="productGrid"></div>
+
+    <!-- Empty State -->
+    <div class="empty" id="emptyState" hidden>
+      <span>✿</span>
+      <h3>No matching styles found</h3>
+      <p>Try clearing your search or switching to another category.</p>
+      <button class="reset-filter-btn" id="resetFiltersBtn">View All Products</button>
+    </div>
+  </section>
+
+  <!-- Brand Promise Banner -->
+  <section class="promise" id="story">
+    <div class="promise-mark">✿</div>
+    <div>
+      <span class="eyebrow">THE SHREE PROMISE</span>
+      <h2>Style for every beautiful you.</h2>
+      <p>Affordable &amp; budget friendly · Trendy &amp; premium collection · Good quality fabric · For every occasion &amp; mood.</p>
+      <a id="storyWhatsApp" target="_blank" rel="noopener">Have a question? Chat with us on WhatsApp ↗</a>
+    </div>
+  </section>
+</main>
+
+<!-- Footer -->
+<footer>
+  <span>© <span id="year"></span> SHREE COLLECTION</span>
+  <span>SHREE COLLECTION · OWNED BY DUNGI.IN</span>
+  <a id="footerWhatsApp" target="_blank" rel="noopener">WhatsApp: +91 7735500660</a>
+</footer>
+
+<!-- Product Quick View Modal -->
+<div class="modal-backdrop" id="productDetailModal" hidden>
+  <div class="detail-modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="closeDetailModal">×</button>
+    <div class="detail-grid" id="detailContent"></div>
+  </div>
+</div>
+
+<!-- Multi-Item Enquiry Bag Drawer -->
+<div class="drawer-backdrop" id="bagDrawer" hidden>
+  <aside class="side-drawer" role="dialog" aria-modal="true" aria-labelledby="bagTitle">
+    <div class="drawer-header">
+      <div>
+        <span class="eyebrow">WHATSAPP ORDER BAG</span>
+        <h3 id="bagTitle">Your Selected Items</h3>
+      </div>
+      <button class="modal-close" id="closeBagDrawer">×</button>
+    </div>
+    <div class="drawer-body" id="bagItemsList"></div>
+    <div class="drawer-footer" id="bagFooter" hidden>
+      <div class="bag-summary">
+        <span>Estimated Total (<span id="bagTotalItems">0</span> items):</span>
+        <strong id="bagTotalPrice">₹0</strong>
+      </div>
+      <p class="bag-note">No online payment required now. Send your list on WhatsApp to confirm stock &amp; delivery.</p>
+      <button class="wa-checkout-btn" id="sendBagWhatsApp">
+        Send Full Order on WhatsApp ↗
+      </button>
+    </div>
+  </aside>
+</div>
+
+<!-- Wishlist Drawer -->
+<div class="drawer-backdrop" id="wishDrawer" hidden>
+  <aside class="side-drawer" role="dialog" aria-modal="true" aria-labelledby="wishTitle">
+    <div class="drawer-header">
+      <div>
+        <span class="eyebrow">SAVED FAVOURITES</span>
+        <h3 id="wishTitle">Your Wishlist</h3>
+      </div>
+      <button class="modal-close" id="closeWishDrawer">×</button>
+    </div>
+    <div class="drawer-body" id="wishItemsList"></div>
+  </aside>
+</div>
+
+<!-- Admin Launch Button -->
+<button class="admin-launch" id="adminOpen" aria-label="Open admin panel" title="Store Studio Admin">✦</button>
+
+<!-- Admin Login Modal -->
+<div class="login-backdrop" id="adminLogin" hidden>
+ <section class="login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="login-flower">✿</div>
+  <span class="eyebrow">SHREE COLLECTION</span>
+  <h2 id="loginTitle">Admin Access</h2>
+  <p>Enter your password to manage the catalogue.</p>
+  <form id="adminLoginForm">
+   <input id="adminPassword" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
+   <p class="login-error" id="loginError" hidden>Incorrect password. Please try again.</p>
+   <button class="save-btn" type="submit">Unlock Admin Panel</button>
+   <button class="login-cancel" id="loginCancel" type="button">Cancel</button>
+  </form>
+ </section>
+</div>
+
+<!-- Full-Screen Store Studio Admin Panel -->
+<div class="backdrop" id="adminModal" hidden>
+  <aside class="admin" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <div class="admin-top">
+      <div>
+        <span class="eyebrow">SHREE COLLECTION</span>
+        <h2 id="adminTitle">Store Studio</h2>
+        <p>Manage your catalogue, pricing &amp; stock</p>
+      </div>
+      <button class="close" id="adminClose">×</button>
+    </div>
+    <div class="prototype-alert"><b>Local preview mode:</b> Changes are saved in this browser. Add products with MRP &amp; Selling Price to automatically display Flipkart/Amazon style <b>% OFF</b> discount badges!</div>
+    <div class="tabs">
+      <button class="tab active" data-tab="products">Products</button>
+      <button class="tab" data-tab="categories">Categories</button>
+      <button class="tab" data-tab="billing">Digital Billing</button>
+      <button class="tab" data-tab="inventory">Inventory</button>
+    </div>
+
+    <section id="productsTab">
+      <div class="admin-section-title"><h3 id="formHeading">Add a product</h3><span>PRODUCT DETAILS</span></div>
+      <form id="productForm">
+        <input type="hidden" id="editId">
+        <div class="form-grid">
+          <label class="full">Product name *<input id="pName" required maxlength="80" placeholder="e.g. Banarasi Silk Festive Saree"></label>
+          <label>Category *<select id="pCategory" required></select></label>
+          <label>Selling price (₹) *<input id="pPrice" type="number" min="0" required placeholder="599"></label>
+          <label>MRP (₹) <small style="display:inline">(shows % OFF)</small><input id="pMrp" type="number" min="0" placeholder="999"></label>
+          <label>Product code<input id="pCode" maxlength="35" placeholder="e.g. SC-104"></label>
+          <label>Availability<select id="pStatus"><option>Available</option><option>Out of stock</option></select></label>
+          <label class="full">Product photo<input id="pImage" type="file" accept="image/*"><small>Use a clear product photo under 1.5 MB.</small></label>
+          <label class="full">Product details (Fabric, Sizes, Colours)<textarea id="pDescription" rows="3" maxlength="500" placeholder="Fabric: Pure Cotton | Sizes: M, L, XL | Care: Dry Clean..."></textarea></label>
+        </div>
+        <div class="form-actions">
+          <button class="save-btn" id="saveProduct">Save Product</button>
+          <button class="cancel-btn" id="cancelEdit" type="button" hidden>Cancel</button>
+        </div>
+      </form>
+      <div class="list-heading"><h3>Your products</h3><span id="adminProductCount">0</span></div>
+      <div id="adminProductList" class="admin-list"></div>
+    </section>
+
+    <section id="categoriesTab" hidden>
+      <div class="admin-section-title"><h3>Make your own categories</h3><span>CATEGORY SETUP</span></div>
+      <p class="category-help">Add any category name you want — it will automatically appear in the top navigation bar, tiles, and filters.</p>
+      <form id="categoryForm" class="category-add">
+        <input id="newCategory" maxlength="35" required placeholder="Type a new category name">
+        <button class="save-btn">+ Add</button>
+      </form>
+      <div id="adminCategoryList" class="category-admin-list"></div>
+    </section>
+
+    <section id="billingTab" hidden>
+      <div class="admin-section-title"><h3>Digital Billing</h3><span>ADMIN ONLY</span></div>
+      <iframe class="admin-module-frame" src="about:blank" data-src="./billing/index.html" title="Digital Billing Admin"></iframe>
+    </section>
+
+    <section id="inventoryTab" hidden>
+      <div class="admin-section-title"><h3>Inventory Management</h3><span>ADMIN ONLY</span></div>
+      <iframe class="admin-module-frame" src="about:blank" data-src="./inventory/index.html" title="Inventory Management Admin"></iframe>
+    </section>
+
+    <div class="admin-bottom">
+      <button id="clearCatalogue" class="clear-btn">Clear all products</button>
+      <span>SHREE · STORE STUDIO</span>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

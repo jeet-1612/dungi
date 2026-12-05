@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script>
+(function(){
+  if(!sessionStorage.getItem('slcAdminAuthenticated')){
+    document.documentElement.style.display='none';
+    location.replace('../index.html?adminRequired=1');
+  }
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shree Collection | Digital Billing</title>
+<style>
+:root{--maroon:#7b2038;--gold:#b58a42;--ink:#28232a;--muted:#716a70;--line:#e8e1e4;--bg:#faf7f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Arial,sans-serif}
+header{background:linear-gradient(120deg,#64182e,#922f4b);color:#fff;padding:22px 18px}
+.wrap{max-width:1120px;margin:auto;padding:18px}
+.brand{display:flex;align-items:center;gap:12px}.brand img{width:230px;max-width:48vw;height:66px;object-fit:contain;object-position:left center}.tag{color:#f0d9a8;font-size:12px;letter-spacing:2px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}button,.tab{border:0;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:700}
+nav button{background:#ffffff20;color:#fff}nav button.active{background:#fff;color:var(--maroon)}
+.layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:18px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 5px 20px #3a1b2508}
+h2{font-size:19px;margin:0 0 14px;color:var(--maroon)}h3{font-size:15px;margin:18px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;font-size:12px;font-weight:700;color:#5d5359;margin-bottom:5px}
+input,select,textarea{width:100%;border:1px solid #d9d0d4;border-radius:8px;padding:10px;background:#fff;color:var(--ink);font:inherit}
+textarea{min-height:88px;resize:vertical}.full{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.primary{background:var(--maroon);color:#fff}.secondary{background:#f1e8eb;color:var(--maroon)}.gold{background:#f3ead9;color:#73531c}
+.item{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0}
+.itemtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.remove{background:#fcebed;color:#9a263e;padding:6px 9px}
+.preview{position:sticky;top:12px}.invoice{border:1px solid #e6dfe2;padding:20px;background:#fff}
+.invhead{text-align:center;border-bottom:2px solid var(--gold);padding-bottom:13px;margin-bottom:14px}
+.invhead h2{font-family:Georgia,serif;font-size:22px;margin:0;color:var(--maroon)}
+.small{font-size:11px;color:var(--muted)}.row{display:flex;justify-content:space-between;gap:12px;margin:7px 0}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}
+th,td{border-bottom:1px solid var(--line);padding:8px 5px;text-align:left;vertical-align:top}th{background:#faf5f6;color:var(--maroon)}
+.product-photo{width:62px;height:62px;object-fit:cover;border:1px solid var(--line);border-radius:6px}
+.total{font-size:18px;font-weight:800;color:var(--maroon);border-top:2px solid var(--gold);padding-top:10px}
+.policy{white-space:pre-wrap;font-size:11px;background:#fbf8f5;padding:10px;border-radius:7px;margin-top:12px}
+.history{margin-top:18px}.historyrow{padding:10px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}
+.hidden{display:none}.note{background:#fff7e8;border:1px solid #ead8b2;padding:10px;border-radius:8px;font-size:12px;color:#6a5126;margin-bottom:14px}
+.toast-msg{position:fixed;bottom:20px;right:20px;background:var(--maroon);color:#fff;padding:12px 18px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.2);z-index:9999;font-size:13px;font-weight:700;display:none;max-width:340px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(40,35,42,0.55);display:none;align-items:center;justify-content:center;z-index:9998;padding:16px}
+.modal-box{background:#fff;border-radius:14px;padding:20px;max-width:380px;width:100%;border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,0.2)}
+.modal-box h4{margin:0 0 8px;color:var(--maroon);font-size:16px}
+.modal-box p{margin:0 0 16px;font-size:13px;color:var(--ink)}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:22px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.preview{position:static}.grid{grid-template-columns:1fr}.wrap{padding:12px}}
+@media print{body{background:#fff}.no-print,header,.formpanel,.history,footer,.toast-msg,.modal-backdrop{display:none!important}.wrap{padding:0;max-width:none}.layout{display:block}.preview{position:static}.panel{border:0;box-shadow:none;padding:0}.invoice{border:0;padding:8mm}.small{color:#555} @page{size:A4;margin:12mm}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap" style="padding:0 18px">
+  <div class="brand"><img src="../assets/shree-collection-royal-logo.png" alt="SHREE COLLECTION"></div><div class="tag">HAR NARI KI PASAND</div>
+  <nav class="no-print">
+   <button class="active" id="tabNew" onclick="showTab('new')">Create Bill</button>
+   <button id="tabHistory" onclick="showTab('history')">Billing History</button>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <div class="note no-print">First working prototype: records and product photos are saved only in this browser on this device. Use Print / Save PDF to create the customer's PDF receipt.</div>
+ <section id="newView" class="layout">
+  <div class="panel formpanel no-print">
+   <h2>Create a new bill</h2>
+   <div class="grid">
+    <div><label>Ref. No *</label><input id="invoiceNo" placeholder="Enter Ref. No"></div>
+    <div><label>Date</label><input id="date" type="date"></div>
+    <div><label>Customer name *</label><input id="customer" placeholder="Customer full name"></div>
+    <div><label>Mobile number</label><input id="mobile" inputmode="numeric" maxlength="10" placeholder="10-digit mobile"></div>
+    <div><label>Payment mode</label><select id="payment"><option>Cash</option><option>UPI</option><option>Card</option><option>Other</option></select></div>
+    <div>
+     <label>Sale category</label>
+     <select id="category">
+      <option value="Ethnic & Traditional Wear">Ethnic & Traditional Wear</option>
+      <option value="Western Wear & Tops">Western Wear & Tops</option>
+      <option value="Bottom Wear">Bottom Wear</option>
+      <option value="Dresses & Occasion Wear">Dresses & Occasion Wear</option>
+      <option value="Innerwear & Lingerie">Innerwear & Lingerie</option>
+      <option value="Petticoat & Saree Essentials">Petticoat & Saree Essentials</option>
+      <option value="Nightwear & Comfort Wear">Nightwear & Comfort Wear</option>
+      <option value="Fashion Accessories & Footwear">Fashion Accessories & Footwear</option>
+     </select>
+    </div>
+   </div>
+   <h3>Products purchased</h3>
+   <div id="items"></div>
+   <button class="secondary" onclick="addItem()">+ Add another product</button>
+   <h3>Exchange / replacement policy</h3>
+   <textarea id="policy">Exchange or replacement requests must be made within 7 days of purchase with the original bill. Product must be unused, unwashed and in original condition with tags/packaging intact. Damage due to misuse or normal wear and tear is not eligible. Final approval is subject to product inspection and store policy.</textarea>
+   <div class="actions">
+    <button class="primary" onclick="saveInvoice()">Save record</button>
+    <button class="gold" onclick="printInvoice()">Print / Save PDF</button>
+    <button class="secondary" type="button" onclick="sendWhatsAppBill()">Send Bill on WhatsApp</button>
+    <button class="secondary" onclick="resetForm()">New Bill / Clear</button>
+    <p class="small full">WhatsApp bill will open for the customer's mobile number entered above. Review the message and tap Send in WhatsApp.</p>
+   </div>
+   <p class="small">* Ref. No and Customer name are required. You can type any custom Ref. No.</p>
+  </div>
+  <div class="panel preview">
+   <div class="no-print row"><strong>Live receipt preview</strong><span class="small">A4 receipt layout</span></div>
+   <div class="invoice" id="invoicePreview">
+    <div class="invhead"><img src="../assets/shree-collection-royal-logo.png" alt="SHREE COLLECTION" style="width:100%;max-width:430px;height:105px;object-fit:contain"><h2 class="hidden">SHREE COLLECTION</h2><div style="color:#98733a;font-size:11px;letter-spacing:2px">HAR NARI KI PASAND</div><div class="small" style="margin-top:7px">SALES RECEIPT</div></div>
+    <div class="row"><span class="small">Ref. No</span><strong id="pNo"></strong></div>
+    <div class="row"><span class="small">Date</span><strong id="pDate"></strong></div>
+    <div class="row"><span class="small">Category</span><strong id="pCategory"></strong></div>
+    <hr style="border:0;border-top:1px solid #eee">
+    <div><strong>Customer details</strong><div id="pCustomer" class="small">Customer name</div><div id="pMobile" class="small"></div></div>
+    <table><thead><tr><th>Product</th><th>Details</th><th>Qty</th><th>MRP</th><th>Discount</th><th>Amount</th></tr></thead><tbody id="pRows"></tbody></table>
+    <div class="row total"><span>Total paid</span><span id="pTotal">₹0.00</span></div>
+    <div class="row small"><span>Payment mode</span><strong id="pPayment"></strong></div>
+    <div class="policy"><strong>EXCHANGE / REPLACEMENT POLICY</strong><br><span id="pPolicy"></span></div>
+    <p class="small" style="text-align:center;margin-top:18px">Thank you for shopping with us!</p>
+    <p class="small" style="text-align:center">Please retain this receipt for exchange or replacement requests.</p>
+   </div>
+  </div>
+ </section>
+ <section id="historyView" class="panel history hidden">
+  <h2>Billing History</h2>
+  <div class="actions" style="margin-bottom:14px; gap:8px;">
+   <input id="searchHistory" placeholder="Search Ref. No, customer or mobile..." oninput="renderHistory()" style="flex:1">
+   <button class="gold" onclick="downloadExcel()">📥 Download Excel (CSV)</button>
+   <button class="remove" onclick="clearAllHistory()">🗑 Clear All History</button>
+  </div>
+  <div id="historyList"></div>
+ </section>
+</main>
+<footer>SHREE COLLECTION · Digital billing prototype</footer>
+
+<!-- Non-blocking notification toast and confirmation dialog -->
+<div id="toast" class="toast-msg"></div>
+<div id="confirmModal" class="modal-backdrop">
+ <div class="modal-box">
+  <h4>Confirm Action</h4>
+  <p id="confirmText"></p>
+  <div class="actions" style="justify-content:flex-end">
+   <button class="secondary" type="button" onclick="closeConfirm(false)">Cancel</button>
+   <button class="primary" type="button" onclick="closeConfirm(true)">Confirm</button>
+  </div>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let itemCount=0, currentPhotos={}, confirmCallback=null;
+const money=n=>'₹'+(Number(n)||0).toFixed(2);
+const today=()=>new Date().toISOString().slice(0,10);
+
+// Complete Product Catalog Database organized by Sale Category
+const PRODUCT_CATALOG = {
+ "Ethnic & Traditional Wear": [
+  { sku: "SLC-SAR-001", name: "Cotton Saree" },
+  { sku: "SLC-SAR-002", name: "Art Silk Saree" },
+  { sku: "SLC-SAR-003", name: "Printed Saree" },
+  { sku: "SLC-SAR-004", name: "Georgette Saree" },
+  { sku: "SLC-SAR-005", name: "Chiffon Saree" },
+  { sku: "SLC-SAR-006", name: "Sambalpuri Saree" },
+  { sku: "SLC-SAR-007", name: "Banarasi Saree" },
+  { sku: "SLC-SAR-008", name: "Linen Saree" },
+  { sku: "SLC-SAR-009", name: "Silk Blend Saree" },
+  { sku: "SLC-SAR-010", name: "Daily Wear Saree" },
+  { sku: "SLC-KUR-001", name: "Cotton Kurti" },
+  { sku: "SLC-KUR-002", name: "Rayon Kurti" },
+  { sku: "SLC-KUR-003", name: "Anarkali Kurti" },
+  { sku: "SLC-KUR-004", name: "Straight Kurti" },
+  { sku: "SLC-KUR-005", name: "A-Line Kurti" },
+  { sku: "SLC-KUR-006", name: "Short Kurti" },
+  { sku: "SLC-SAL-001", name: "Readymade Salwar Suit" },
+  { sku: "SLC-SAL-002", name: "Punjabi Suit Set" },
+  { sku: "SLC-SAL-003", name: "Palazzo Suit Set" },
+  { sku: "SLC-DRM-001", name: "Cotton Dress Material" },
+  { sku: "SLC-DRM-002", name: "Unstitched Suit" },
+  { sku: "SLC-DRM-003", name: "Churidar Suit Material" },
+  { sku: "SLC-BLO-001", name: "Readymade Blouse" },
+  { sku: "SLC-BLO-002", name: "Padded Blouse" },
+  { sku: "SLC-BLO-003", name: "Cotton Blouse" },
+  { sku: "SLC-DUP-001", name: "Cotton Dupatta" },
+  { sku: "SLC-DUP-002", name: "Chiffon Dupatta" },
+  { sku: "SLC-DUP-003", name: "Printed Dupatta" }
+ ],
+ "Western Wear & Tops": [
+  { sku: "SLC-TOP-001", name: "Casual Top" },
+  { sku: "SLC-TOP-002", name: "Printed Top" },
+  { sku: "SLC-TOP-003", name: "Crop Top" },
+  { sku: "SLC-TOP-004", name: "Party Wear Top" },
+  { sku: "SLC-TOP-005", name: "Western Top" },
+  { sku: "SLC-TOP-006", name: "Peplum Top" },
+  { sku: "SLC-TOP-007", name: "Tunic Top" },
+  { sku: "SLC-TOP-008", name: "Sleeveless Top" },
+  { sku: "SLC-TOP-009", name: "Shirt Style Top" },
+  { sku: "SLC-TOP-010", name: "Long Top" },
+  { sku: "SLC-SHR-001", name: "Ladies Shirt" },
+  { sku: "SLC-TSH-001", name: "Ladies T-Shirt" },
+  { sku: "SLC-TSH-002", name: "Printed T-Shirt" },
+  { sku: "SLC-SKT-001", name: "Western Skirt" },
+  { sku: "SLC-SKT-002", name: "Denim Skirt" },
+  { sku: "SLC-JMP-001", name: "Ladies Jumpsuit" },
+  { sku: "SLC-COD-001", name: "Co-ord Set" },
+  { sku: "SLC-TRK-001", name: "Ladies Tracksuit" }
+ ],
+ "Bottom Wear": [
+  { sku: "SLC-JNS-001", name: "Ladies Denim Jeans" },
+  { sku: "SLC-JNS-002", name: "Skinny Fit Jeans" },
+  { sku: "SLC-JNS-003", name: "Straight Fit Jeans" },
+  { sku: "SLC-JNS-004", name: "Wide Leg Jeans" },
+  { sku: "SLC-JNS-005", name: "Bootcut Jeans" },
+  { sku: "SLC-JNS-006", name: "Flared Jeans" },
+  { sku: "SLC-JNS-007", name: "Mom Fit Jeans" },
+  { sku: "SLC-JNS-008", name: "High Waist Jeans" },
+  { sku: "SLC-JNS-009", name: "Cargo Jeans" },
+  { sku: "SLC-JNS-010", name: "Jeggings" },
+  { sku: "SLC-LEG-001", name: "Cotton Leggings" },
+  { sku: "SLC-LEG-002", name: "Ankle Leggings" },
+  { sku: "SLC-LEG-003", name: "Churidar Leggings" },
+  { sku: "SLC-LEG-004", name: "Printed Leggings" },
+  { sku: "SLC-PAL-001", name: "Cotton Palazzo" },
+  { sku: "SLC-PAL-002", name: "Rayon Palazzo" },
+  { sku: "SLC-PAL-003", name: "Wide Leg Palazzo" },
+  { sku: "SLC-SRT-001", name: "Ladies Shorts" },
+  { sku: "SLC-SRT-002", name: "Denim Shorts" }
+ ],
+ "Dresses & Occasion Wear": [
+  { sku: "SLC-GWN-001", name: "Party Wear Gown" },
+  { sku: "SLC-GWN-002", name: "Anarkali Gown" },
+  { sku: "SLC-GWN-003", name: "Casual Gown" },
+  { sku: "SLC-ETH-001", name: "Ethnic Jacket" },
+  { sku: "SLC-ETH-002", name: "Lehenga Set" },
+  { sku: "SLC-ETH-003", name: "Crop Top Lehenga" },
+  { sku: "SLC-ETH-004", name: "Festive Wear Set" },
+  { sku: "SLC-JKT-001", name: "Ladies Jacket" },
+  { sku: "SLC-SHG-001", name: "Ladies Shrug" }
+ ],
+ "Innerwear & Lingerie": [
+  { sku: "SLC-BRA-001", name: "Cotton Bra" },
+  { sku: "SLC-BRA-002", name: "Padded Bra" },
+  { sku: "SLC-BRA-003", name: "Sports Bra" },
+  { sku: "SLC-PNT-001", name: "Cotton Panty" },
+  { sku: "SLC-PNT-002", name: "Hosiery Panty" },
+  { sku: "SLC-CAM-001", name: "Ladies Camisole" },
+  { sku: "SLC-SLP-001", name: "Ladies Slip" },
+  { sku: "SLC-SHP-001", name: "Body Shapewear" }
+ ],
+ "Petticoat & Saree Essentials": [
+  { sku: "SLC-PET-001", name: "Cotton Petticoat" },
+  { sku: "SLC-PET-002", name: "Hosiery Petticoat" },
+  { sku: "SLC-PET-003", name: "Satin Petticoat" },
+  { sku: "SLC-PET-004", name: "Micro Cotton Petticoat" },
+  { sku: "SLC-PET-005", name: "Fish Cut Petticoat" },
+  { sku: "SLC-PET-006", name: "Mermaid Petticoat" },
+  { sku: "SLC-PET-007", name: "Adjustable Waist Petticoat" },
+  { sku: "SLC-PET-008", name: "Saree Shapewear Petticoat" }
+ ],
+ "Nightwear & Comfort Wear": [
+  { sku: "SLC-NIT-001", name: "Night Suit" },
+  { sku: "SLC-NIT-002", name: "Nighty" },
+  { sku: "SLC-NIT-003", name: "Cotton Nightwear Set" },
+  { sku: "SLC-SWT-001", name: "Ladies Sweater" },
+  { sku: "SLC-SWT-002", name: "Cardigan" },
+  { sku: "SLC-SWT-003", name: "Woollen Top" },
+  { sku: "SLC-SHL-001", name: "Ladies Shawl" },
+  { sku: "SLC-SHL-002", name: "Stole" }
+ ],
+ "Fashion Accessories & Footwear": [
+  { sku: "SLC-HBG-001", name: "Ladies Handbag" },
+  { sku: "SLC-PUR-001", name: "Ladies Purse" },
+  { sku: "SLC-HAR-001", name: "Hair Clips" },
+  { sku: "SLC-HAR-002", name: "Hair Bands" },
+  { sku: "SLC-JWY-001", name: "Fashion Jewellery" },
+  { sku: "SLC-BAN-001", name: "Bangles" },
+  { sku: "SLC-EAR-001", name: "Earrings" },
+  { sku: "SLC-NCK-001", name: "Necklace" },
+  { sku: "SLC-SCF-001", name: "Ladies Scarf" },
+  { sku: "SLC-BLT-001", name: "Ladies Belt" },
+  { sku: "SLC-SOC-001", name: "Ladies Socks" },
+  { sku: "SLC-FOO-001", name: "Ladies Slippers" },
+  { sku: "SLC-FOO-002", name: "Ladies Sandals" },
+  { sku: "SLC-FOO-003", name: "Ladies Flats" },
+  { sku: "SLC-ACC-001", name: "Other Ladies Accessories" }
+ ]
+};
+
+// Custom toast notification & confirm helpers (replacing alert/confirm)
+let toastTimer=null;
+function showNotice(msg){
+ const t=$('toast');
+ t.textContent=msg;
+ t.style.display='block';
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{t.style.display='none';},3200);
+}
+function askConfirm(msg,cb){
+ $('confirmText').textContent=msg;
+ confirmCallback=cb;
+ $('confirmModal').style.display='flex';
+}
+function closeConfirm(result){
+ $('confirmModal').style.display='none';
+ if(result && typeof confirmCallback==='function') confirmCallback();
+ confirmCallback=null;
+}
+
+// Populate Product Name & SKU dropdowns for a specific item row based on selected category
+function populateRowDropdowns(rowEl, categoryName, preserveSelection=true){
+ const itemsList = PRODUCT_CATALOG[categoryName] || [];
+ const nameSelect = rowEl.querySelector('[data-k="name"]');
+ const skuSelect = rowEl.querySelector('[data-k="sku"]');
+ const prevName = preserveSelection ? nameSelect.value : '';
+ const prevSku = preserveSelection ? skuSelect.value : '';
+
+ // Build Product Name options
+ let nameOpts = '<option value="">-- Select Product Name --</option>';
+ itemsList.forEach(item=>{
+  nameOpts += `<option value="${esc(item.name)}">${esc(item.name)}</option>`;
+ });
+ nameSelect.innerHTML = nameOpts;
+
+ // Build SKU options
+ let skuOpts = '<option value="">-- Select SKU Code --</option>';
+ itemsList.forEach(item=>{
+  skuOpts += `<option value="${esc(item.sku)}">${esc(item.sku)} (${esc(item.name)})</option>`;
+ });
+ skuSelect.innerHTML = skuOpts;
+
+ // Restore selection if valid in new category
+ if(preserveSelection && prevName && itemsList.some(x=>x.name===prevName)){
+  nameSelect.value = prevName;
+  const match = itemsList.find(x=>x.name===prevName);
+  skuSelect.value = match ? match.sku : '';
+ } else if(preserveSelection && prevSku && itemsList.some(x=>x.sku===prevSku)){
+  skuSelect.value = prevSku;
+  const match = itemsList.find(x=>x.sku===prevSku);
+  nameSelect.value = match ? match.name : '';
+ }
+}
+
+// Update all product rows when Sale Category changes
+function handleCategoryChange(){
+ const cat = $('category').value;
+ [...$('items').children].forEach(rowEl=>{
+  populateRowDropdowns(rowEl, cat, true);
+ });
+ updatePreview();
+}
+
+// Bidirectional sync between Product Name and SKU Code
+function syncFromProductName(rowEl){
+ const cat = $('category').value;
+ const itemsList = PRODUCT_CATALOG[cat] || [];
+ const nameVal = rowEl.querySelector('[data-k="name"]').value;
+ const skuSelect = rowEl.querySelector('[data-k="sku"]');
+ const match = itemsList.find(x=>x.name === nameVal);
+ if(match){
+  skuSelect.value = match.sku;
+ } else if(!nameVal){
+  skuSelect.value = '';
+ }
+ updatePreview();
+}
+
+function syncFromSku(rowEl){
+ const cat = $('category').value;
+ const itemsList = PRODUCT_CATALOG[cat] || [];
+ const skuVal = rowEl.querySelector('[data-k="sku"]').value;
+ const nameSelect = rowEl.querySelector('[data-k="name"]');
+ const match = itemsList.find(x=>x.sku === skuVal);
+ if(match){
+  nameSelect.value = match.name;
+ } else if(!skuVal){
+  nameSelect.value = '';
+ }
+ updatePreview();
+}
+
+function init(){
+ $('invoiceNo').value='';
+ $('date').value=today();
+ addItem();
+ ['invoiceNo','date','customer','mobile','payment','policy'].forEach(id=>$(id).addEventListener('input',updatePreview));
+ $('category').addEventListener('change',handleCategoryChange);
+ updatePreview();
+}
+
+function addItem(){
+ const id=++itemCount;currentPhotos[id]='';
+ const d=document.createElement('div');d.className='item';d.id='item'+id;
+ d.innerHTML=`<div class="itemtop"><strong>Product ${id}</strong><button class="remove" type="button" onclick="removeItem(${id})">Remove</button></div>
+ <div class="grid">
+ <div><label>Product name *</label><select data-k="name"></select></div>
+ <div><label>Product code / SKU</label><select data-k="sku"></select></div>
+ <div><label>Size</label><input data-k="size" placeholder="e.g. Free size / 6"></div>
+ <div><label>Colour</label><input data-k="colour" placeholder="e.g. Maroon"></div>
+ <div><label>MRP (₹)</label><input data-k="mrp" type="number" min="0" step=".01" placeholder="0"></div>
+ <div><label>Selling price (₹) *</label><input data-k="price" type="number" min="0" step=".01" placeholder="0"></div>
+ <div><label>Quantity</label><input data-k="qty" type="number" min="1" value="1"></div>
+ <div class="full"><label>Product photo</label>
+ <div class="actions" style="margin-top:4px">
+  <button class="secondary" type="button" onclick="document.getElementById('camera${id}').click()">📷 Click Picture</button>
+  <button class="gold" type="button" onclick="document.getElementById('gallery${id}').click()">🖼 Choose from Gallery</button>
+ </div>
+ <input id="camera${id}" data-k="photo" type="file" accept="image/*" capture="environment" style="display:none" onchange="readPhoto(event,${id})">
+ <input id="gallery${id}" type="file" accept="image/*" style="display:none" onchange="readPhoto(event,${id})">
+ </div>
+ <div class="full small" id="photoStatus${id}">No photo selected</div></div>`;
+ $('items').appendChild(d);
+
+ // Populate dropdowns for current category
+ populateRowDropdowns(d, $('category').value, false);
+
+ // Attach bidirectional sync listeners
+ d.querySelector('[data-k="name"]').addEventListener('change',()=>syncFromProductName(d));
+ d.querySelector('[data-k="sku"]').addEventListener('change',()=>syncFromSku(d));
+
+ // Attach live preview listeners to inputs
+ d.querySelectorAll('input').forEach(x=>x.addEventListener('input',updatePreview));
+ updatePreview();
+}
+
+function readPhoto(e,id){
+ const f=e.target.files[0];if(!f)return;
+ if(f.size>3*1024*1024){showNotice('Please choose an image under 3 MB.');e.target.value='';return}
+ const r=new FileReader();r.onload=()=>{currentPhotos[id]=r.result;$('photoStatus'+id).textContent='Photo added';updatePreview()};r.readAsDataURL(f)
+}
+
+function removeItem(id){const el=$('item'+id);if(el)el.remove();delete currentPhotos[id];updatePreview()}
+
+function getItems(){
+ return [...$('items').children].map(el=>{
+  const v=k=>el.querySelector(`[data-k="${k}"]`);
+  return {
+   name:v('name').value,
+   sku:v('sku').value,
+   size:v('size').value,
+   colour:v('colour').value,
+   mrp:+v('mrp').value||0,
+   price:+v('price').value||0,
+   qty:Math.max(1,+v('qty').value||1),
+   photo:currentPhotos[el.id.replace('item','')]||''
+  };
+ });
+}
+
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+function updatePreview(){
+ $('pNo').textContent=$('invoiceNo').value||'Ref. No';
+ $('pDate').textContent=$('date').value;
+ $('pCategory').textContent=$('category').value;
+ $('pCustomer').textContent=$('customer').value||'Customer name';
+ $('pMobile').textContent=$('mobile').value?'Mobile: '+$('mobile').value:'';
+ $('pPayment').textContent=$('payment').value;
+ $('pPolicy').textContent=$('policy').value;
+ let total=0;
+ $('pRows').innerHTML=getItems().map(p=>{
+  let mrp=p.mrp>0?p.mrp:p.price;
+  let diff=mrp-p.price;
+  let discAmt=diff>0?diff*p.qty:0;
+  let amt=p.price*p.qty;
+  total+=amt;
+  let detail=[p.sku?'Code: '+p.sku:'',p.size?'Size: '+p.size:'',p.colour?'Colour: '+p.colour:''].filter(Boolean).join('<br>');
+  return `<tr><td>${p.photo?`<img class="product-photo" src="${p.photo}">`:''}</td><td><strong>${esc(p.name||'Product')}</strong><br>${detail}</td><td>${p.qty}</td><td>${money(mrp)}</td><td>${money(discAmt)}</td><td>${money(amt)}</td></tr>`;
+ }).join('');
+ $('pTotal').textContent=money(total);
+}
+
+function collect(){
+ return {
+  invoiceNo:$('invoiceNo').value.trim(),
+  date:$('date').value,
+  customer:$('customer').value.trim(),
+  mobile:$('mobile').value.trim(),
+  payment:$('payment').value,
+  category:$('category').value,
+  items:getItems(),
+  policy:$('policy').value,
+  total:getItems().reduce((s,p)=>s+p.price*p.qty,0),
+  createdAt:new Date().toISOString()
+ };
+}
+
+function saveInvoice(){
+ const data=collect();
+ if(!data.invoiceNo){showNotice('Please enter a Ref. No.');$('invoiceNo').focus();return}
+ if(!data.customer){showNotice('Please enter customer name.');$('customer').focus();return}
+ if(!data.items.length||data.items.some(p=>!p.name||p.price<0)){showNotice('Please select at least one product name and selling price.');return}
+ let all=JSON.parse(localStorage.getItem('slcInvoices')||'[]');
+ if(all.some(x=>x.invoiceNo.toLowerCase()===data.invoiceNo.toLowerCase())){showNotice('A record with this Ref. No already exists. Please use a unique Ref. No.');$('invoiceNo').focus();return}
+ all.unshift(data);
+ try{
+  localStorage.setItem('slcInvoices',JSON.stringify(all));
+  showNotice('Record saved successfully ('+data.invoiceNo+').');
+ }catch(e){showNotice('Browser storage is full. Try using smaller product photos.');}
+}
+
+function printInvoice(){updatePreview();window.print()}
+
+// Opens the customer's WhatsApp chat with a ready-to-send bill summary.
+// WhatsApp requires the shop owner/staff to review and press Send.
+function sendWhatsAppBill(){
+ const data=collect();
+ if(!data.mobile){
+  showNotice('Please enter the customer mobile / WhatsApp number first.');
+  $('mobile').focus();
+  return;
+ }
+ if(!data.invoiceNo || !data.customer){
+  showNotice('Please enter Ref. No. and customer name before sending.');
+  return;
+ }
+ if(!data.items.length || data.items.some(p=>!p.name || p.price<0)){
+  showNotice('Please add at least one product with a selling price.');
+  return;
+ }
+ let phone=String(data.mobile).replace(/\D/g,'');
+ if(phone.length===10) phone='91'+phone;
+ else if(!(phone.length===12 && phone.startsWith('91'))){
+  showNotice('Enter a valid 10-digit Indian mobile number, or 91 followed by 10 digits.');
+  $('mobile').focus();
+  return;
+ }
+ const lines=data.items.map((p,i)=>{
+  const amount=p.price*p.qty;
+  const details=[p.size?'Size: '+p.size:'',p.colour?'Colour: '+p.colour:'',p.sku?'SKU: '+p.sku:''].filter(Boolean).join(', ');
+  return `${i+1}. ${p.name}${details?' ('+details+')':''} | Qty: ${p.qty} | ${money(amount)}`;
+ });
+ const message=[
+  '*SHREE COLLECTION*',
+  '*SALES BILL*',
+  `Ref. No: ${data.invoiceNo}`,
+  `Date: ${data.date}`,
+  `Customer: ${data.customer}`,
+  '',
+  '*Items:*',
+  ...lines,
+  '',
+  `*Total Paid: ${money(data.total)}*`,
+  `Payment Mode: ${data.payment}`,
+  '',
+  'Thank you for shopping with SHREE COLLECTION!',
+  'Please retain this message for your purchase record.'
+ ].join('\n');
+ const url='https://wa.me/'+phone+'?text='+encodeURIComponent(message);
+ window.open(url,'_blank','noopener,noreferrer');
+}
+
+function resetForm(){
+ askConfirm('Start a new bill and clear the current form?',()=>{
+  $('invoiceNo').value='';$('customer').value='';$('mobile').value='';$('items').innerHTML='';currentPhotos={};itemCount=0;addItem();$('date').value=today();updatePreview();
+ });
+}
+
+function showTab(which){$('newView').classList.toggle('hidden',which!=='new');$('historyView').classList.toggle('hidden',which!=='history');$('tabNew').classList.toggle('active',which==='new');$('tabHistory').classList.toggle('active',which==='history');if(which==='history')renderHistory()}
+
+function renderHistory(){
+ let all=JSON.parse(localStorage.getItem('slcInvoices')||'[]'),q=$('searchHistory').value.toLowerCase();
+ all=all.filter(x=>(x.invoiceNo+' '+x.customer+' '+x.mobile).toLowerCase().includes(q));
+ $('historyList').innerHTML=all.length?all.map(x=>`<div class="historyrow"><div><strong>${esc(x.invoiceNo)}</strong><div class="small">${esc(x.customer)} · ${esc(x.mobile)} · ${esc(x.date)}</div></div><div style="text-align:right; display:flex; gap:6px; align-items:center;"><div><strong>${money(x.total)}</strong></div><button class="secondary" onclick="loadInvoice('${esc(x.invoiceNo)}')">View</button><button class="remove" onclick="deleteHistoryItem('${esc(x.invoiceNo)}')">Delete</button></div></div>`).join(''):'<p class="small">No saved records found in this browser.</p>';
+}
+
+function deleteHistoryItem(no){
+ askConfirm('Are you sure you want to delete Ref. No: '+no+'?',()=>{
+  let all=JSON.parse(localStorage.getItem('slcInvoices')||'[]');
+  all=all.filter(x=>x.invoiceNo!==no);
+  localStorage.setItem('slcInvoices',JSON.stringify(all));
+  renderHistory();
+  showNotice('Record deleted.');
+ });
+}
+
+function clearAllHistory(){
+ askConfirm('Are you sure you want to clear all billing history?',()=>{
+  localStorage.removeItem('slcInvoices');
+  renderHistory();
+  showNotice('All billing history cleared.');
+ });
+}
+
+function downloadExcel(){
+ let all=JSON.parse(localStorage.getItem('slcInvoices')||'[]');
+ if(!all.length){showNotice('No history records found to download.');return;}
+ let csv='Ref. No,Date,Customer Name,Mobile,Payment Mode,Category,Total Amount (₹)\n';
+ all.forEach(x=>{
+  csv+=`"${x.invoiceNo}","${x.date}","${x.customer}","${x.mobile}","${x.payment}","${x.category}",${x.total}\n`;
+ });
+ let blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement('a');
+ a.href=url;
+ a.download='Billing_History.csv';
+ a.style.display='none';
+ document.body.appendChild(a);
+ a.click();
+ document.body.removeChild(a);
+}
+
+function loadInvoice(no){
+ let x=JSON.parse(localStorage.getItem('slcInvoices')||'[]').find(v=>v.invoiceNo===no);if(!x)return;
+ $('invoiceNo').value=x.invoiceNo;
+ $('date').value=x.date;
+ $('customer').value=x.customer;
+ $('mobile').value=x.mobile;
+ $('payment').value=x.payment;
+
+ // Ensure legacy or current category exists on #category dropdown
+ const catSelect=$('category');
+ if(x.category && ![...catSelect.options].some(o=>o.value===x.category)){
+  const opt=document.createElement('option');
+  opt.value=x.category;
+  opt.textContent=x.category;
+  catSelect.appendChild(opt);
+ }
+ catSelect.value=x.category || 'Ethnic & Traditional Wear';
+
+ $('policy').value=x.policy;
+ $('items').innerHTML='';
+ currentPhotos={};
+ itemCount=0;
+
+ x.items.forEach(p=>{
+  addItem();
+  let el=$('item'+itemCount);
+  const nameSel=el.querySelector('[data-k="name"]');
+  const skuSel=el.querySelector('[data-k="sku"]');
+
+  // Preserve legacy or custom values not in current category list
+  if(p.name && ![...nameSel.options].some(o=>o.value===p.name)){
+   const opt=document.createElement('option');
+   opt.value=p.name;
+   opt.textContent=p.name;
+   nameSel.appendChild(opt);
+  }
+  if(p.sku && ![...skuSel.options].some(o=>o.value===p.sku)){
+   const opt=document.createElement('option');
+   opt.value=p.sku;
+   opt.textContent=p.sku;
+   skuSel.appendChild(opt);
+  }
+
+  nameSel.value=p.name??'';
+  skuSel.value=p.sku??'';
+  ['size','colour','mrp','price','qty'].forEach(k=>el.querySelector(`[data-k="${k}"]`).value=p[k]??'');
+  currentPhotos[itemCount]=p.photo||'';
+  el.querySelector('[data-k="photo"]').disabled=true;
+  el.querySelector('#gallery'+itemCount).disabled=true;
+  $('photoStatus'+itemCount).textContent=p.photo?'Saved product photo loaded from record':'No photo saved';
+ });
+ updatePreview();
+ showTab('new');
+}
+
+init();
+</script>
+</body></html>
+<style>@media(max-width:600px){header .wrap{flex-wrap:wrap}.brand img{width:190px;height:54px}}</style>

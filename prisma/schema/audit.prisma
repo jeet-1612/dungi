@@ -1,0 +1,51 @@
+// =============================================================================
+// Audit logging (append-only)
+//
+// Single table for security events, data changes and admin activity
+// (admin_activity_logs was merged here; `category` distinguishes them).
+// =============================================================================
+
+enum AuditActorType {
+  STAFF
+  CUSTOMER
+  SYSTEM
+  WEBHOOK
+}
+
+enum AuditCategory {
+  AUTH
+  SECURITY
+  DATA
+  ADMIN_ACTIVITY
+  SYSTEM
+}
+
+model AuditLog {
+  id          String         @id @default(uuid(7)) @db.Char(36)
+  actorId     String?        @map("actor_id") @db.Char(36)
+  /// Snapshot so the log stays readable even if the account changes.
+  actorEmail  String?        @map("actor_email") @db.VarChar(255)
+  actorType   AuditActorType @map("actor_type")
+  category    AuditCategory
+  /// Dotted action, e.g. "auth.login_failed", "product.update", "role.permissions_changed".
+  action      String         @db.VarChar(100)
+  entityType  String?        @map("entity_type") @db.VarChar(50)
+  entityId    String?        @map("entity_id") @db.VarChar(36)
+  description String?        @db.VarChar(500)
+  /// Changed fields only, with secrets redacted.
+  before      Json?
+  after       Json?
+  metadata    Json?
+  ipAddress   String?        @map("ip_address") @db.VarChar(45)
+  userAgent   String?        @map("user_agent") @db.VarChar(500)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@index([category, createdAt])
+  @@index([action, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

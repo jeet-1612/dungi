@@ -1,0 +1,117 @@
+// =============================================================================
+// Customer engagement: reviews, questions, notifications, contact messages
+// =============================================================================
+
+enum ModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ContactMessageStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+  SPAM
+}
+
+model ProductReview {
+  id                 String           @id @default(uuid(7)) @db.Char(36)
+  productId          String           @map("product_id") @db.Char(36)
+  userId             String           @map("user_id") @db.Char(36)
+  /// Set when the review is tied to a purchase (verified buyer).
+  orderItemId        String?          @map("order_item_id") @db.Char(36)
+  /// 1..5, enforced by a CHECK constraint.
+  rating             Int              @db.UnsignedTinyInt
+  title              String?          @db.VarChar(150)
+  body               String?          @db.Text
+  status             ModerationStatus @default(PENDING)
+  isVerifiedPurchase Boolean          @default(false) @map("is_verified_purchase")
+  /// Shown in the homepage testimonials section.
+  isFeatured         Boolean          @default(false) @map("is_featured")
+  helpfulCount       Int              @default(0) @map("helpful_count") @db.UnsignedInt
+  adminReply         String?          @map("admin_reply") @db.Text
+  repliedAt          DateTime?        @map("replied_at") @db.DateTime(3)
+  moderatedById      String?          @map("moderated_by_id") @db.Char(36)
+  moderatedAt        DateTime?        @map("moderated_at") @db.DateTime(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product     Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user        User       @relation("ReviewAuthor", fields: [userId], references: [id], onDelete: Cascade)
+  orderItem   OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: SetNull)
+  moderatedBy User?      @relation("ReviewModerator", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@unique([productId, userId])
+  @@index([productId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([isFeatured, status])
+  @@index([userId])
+  @@index([orderItemId])
+  @@index([moderatedById])
+  @@map("product_reviews")
+}
+
+model ProductQuestion {
+  id           String           @id @default(uuid(7)) @db.Char(36)
+  productId    String           @map("product_id") @db.Char(36)
+  userId       String?          @map("user_id") @db.Char(36)
+  question     String           @db.VarChar(1000)
+  answer       String?          @db.Text
+  answeredById String?          @map("answered_by_id") @db.Char(36)
+  answeredAt   DateTime?        @map("answered_at") @db.DateTime(3)
+  status       ModerationStatus @default(PENDING)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.DateTime(3)
+
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user       User?   @relation("QuestionAuthor", fields: [userId], references: [id], onDelete: SetNull)
+  answeredBy User?   @relation("QuestionAnswerer", fields: [answeredById], references: [id], onDelete: SetNull)
+
+  @@index([productId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([answeredById])
+  @@map("product_questions")
+}
+
+/// In-app notifications for customers and staff.
+model Notification {
+  id        String    @id @default(uuid(7)) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  /// Machine key, e.g. "order.shipped", "inventory.low_stock".
+  type      String    @db.VarChar(50)
+  title     String    @db.VarChar(255)
+  body      String?   @db.VarChar(1000)
+  linkUrl   String?   @map("link_url") @db.VarChar(500)
+  data      Json?
+  readAt    DateTime? @map("read_at") @db.DateTime(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model ContactMessage {
+  id          String               @id @default(uuid(7)) @db.Char(36)
+  name        String               @db.VarChar(150)
+  email       String               @db.VarChar(255)
+  phone       String?              @db.VarChar(20)
+  subject     String               @db.VarChar(255)
+  message     String               @db.Text
+  status      ContactMessageStatus @default(NEW)
+  handledById String?              @map("handled_by_id") @db.Char(36)
+  ipAddress   String?              @map("ip_address") @db.VarChar(45)
+  createdAt   DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime             @updatedAt @map("updated_at") @db.DateTime(3)
+
+  handledBy User? @relation(fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([email])
+  @@index([handledById])
+  @@map("contact_messages")
+}

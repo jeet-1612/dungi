@@ -1,0 +1,157 @@
+// =============================================================================
+// CMS, navigation, settings and email
+//
+// site_settings: PUBLIC values (store name, contact details, social links,
+//                SEO defaults). Safe to cache and render on the website.
+// app_settings:  PRIVATE operational values (GST registration, order rules,
+//                COD limits, feature flags). Never sent to the browser.
+// Secrets (API keys, SMTP password) live only in environment variables.
+// =============================================================================
+
+enum PageStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum MenuItemType {
+  CUSTOM_URL
+  PAGE
+  CATEGORY
+}
+
+enum EmailStatus {
+  PENDING
+  SENDING
+  SENT
+  FAILED
+}
+
+model Page {
+  id              String     @id @default(uuid(7)) @db.Char(36)
+  title           String     @db.VarChar(255)
+  slug            String     @unique @db.VarChar(180)
+  excerpt         String?    @db.VarChar(500)
+  /// Sanitized HTML.
+  content         String     @db.MediumText
+  status          PageStatus @default(DRAFT)
+  /// Built-in pages (privacy, terms, refund policy, about): cannot be deleted.
+  isSystem        Boolean    @default(false) @map("is_system")
+  metaTitle       String?    @map("meta_title") @db.VarChar(255)
+  metaDescription String?    @map("meta_description") @db.VarChar(500)
+  publishedAt     DateTime?  @map("published_at") @db.DateTime(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt       DateTime?  @map("deleted_at") @db.DateTime(3)
+
+  menuItems MenuItem[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@map("pages")
+}
+
+model Menu {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  name      String   @db.VarChar(100)
+  /// Where the menu renders, e.g. "header_main", "footer_shop".
+  location  String   @unique @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  items MenuItem[]
+
+  @@map("menus")
+}
+
+model MenuItem {
+  id           String       @id @default(uuid(7)) @db.Char(36)
+  menuId       String       @map("menu_id") @db.Char(36)
+  parentId     String?      @map("parent_id") @db.Char(36)
+  label        String       @db.VarChar(100)
+  type         MenuItemType @default(CUSTOM_URL)
+  url          String?      @db.VarChar(500)
+  pageId       String?      @map("page_id") @db.Char(36)
+  categoryId   String?      @map("category_id") @db.Char(36)
+  openInNewTab Boolean      @default(false) @map("open_in_new_tab")
+  sortOrder    Int          @default(0) @map("sort_order")
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  menu     Menu       @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  parent   MenuItem?  @relation("MenuItemTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children MenuItem[] @relation("MenuItemTree")
+  page     Page?      @relation(fields: [pageId], references: [id], onDelete: SetNull)
+  category Category?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([menuId, parentId, sortOrder])
+  @@index([parentId])
+  @@index([pageId])
+  @@index([categoryId])
+  @@map("menu_items")
+}
+
+model SiteSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  /// UI grouping, e.g. "general", "contact", "social", "seo".
+  group     String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([group])
+  @@map("site_settings")
+}
+
+model AppSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  /// UI grouping, e.g. "tax", "orders", "payments", "inventory", "security".
+  group     String   @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([group])
+  @@map("app_settings")
+}
+
+model EmailTemplate {
+  id        String   @id @default(uuid(7)) @db.Char(36)
+  /// e.g. "auth.verify_email", "order.confirmation", "refund.processed".
+  key       String   @unique @db.VarChar(100)
+  name      String   @db.VarChar(150)
+  subject   String   @db.VarChar(255)
+  htmlBody  String   @map("html_body") @db.MediumText
+  textBody  String?  @map("text_body") @db.Text
+  /// Documented placeholders available to this template.
+  variables Json?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("email_templates")
+}
+
+/// Transactional outbox: emails are queued in the same DB transaction as the
+/// business change and delivered by the worker with retries.
+model EmailOutbox {
+  id          String      @id @default(uuid(7)) @db.Char(36)
+  templateKey String      @map("template_key") @db.VarChar(100)
+  toEmail     String      @map("to_email") @db.VarChar(255)
+  toName      String?     @map("to_name") @db.VarChar(150)
+  payload     Json
+  status      EmailStatus @default(PENDING)
+  attempts    Int         @default(0) @db.UnsignedSmallInt
+  maxAttempts Int         @default(5) @map("max_attempts") @db.UnsignedSmallInt
+  lastError   String?     @map("last_error") @db.Text
+  scheduledAt DateTime    @default(now()) @map("scheduled_at") @db.DateTime(3)
+  /// Worker lease, so concurrent workers never send the same email twice.
+  lockedAt    DateTime?   @map("locked_at") @db.DateTime(3)
+  sentAt      DateTime?   @map("sent_at") @db.DateTime(3)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@index([status, scheduledAt])
+  @@index([toEmail])
+  @@map("email_outbox")
+}
